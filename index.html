@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 外部への通信をブラウザ側で禁止する（入力内容は端末の外に出ません） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>復命書づくり</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f5c">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding-bottom:84px;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;background:#f1f4f3;color:#1c2b27;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:12px}
+h1.app{font-size:20px;margin:6px 0 10px}
+.priv{background:#e6f3ee;border:1px solid #b7dccd;border-radius:10px;padding:10px 12px;font-size:13px}
+.card{background:#fff;border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card h2{font-size:16px;margin:0 0 6px}
+.card h2 small{font-weight:400;color:#6a7b76;margin-left:6px}
+label,.lb{display:block;font-size:13px;color:#4a5b56;margin:12px 0 4px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid #c5d0cc;border-radius:8px;background:#fff;color:inherit}
+textarea{resize:vertical;line-height:1.6}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font:inherit;font-size:14px;border:1px solid #9db5ac;background:#fff;color:#1c2b27;border-radius:999px;padding:7px 13px;cursor:pointer}
+.chip.on{background:#1f6f5c;border-color:#1f6f5c;color:#fff}
+.chip.sub{font-size:13px;padding:5px 10px;border-style:dashed}
+.chip .x{margin-left:6px;opacity:.6}
+.hint{font-size:12px;color:#6a7b76;margin:4px 0 0}
+.warn{background:#fff4e0;border:1px solid #f0cf94;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:8px}
+details.assist{margin-top:10px;border:1px dashed #9db5ac;border-radius:10px;padding:8px 10px}
+details.assist summary{cursor:pointer;font-size:14px;color:#1f6f5c;font-weight:600}
+.row{display:flex;gap:8px;align-items:center}
+.btn{font:inherit;font-size:15px;border:1px solid #1f6f5c;background:#fff;color:#1f6f5c;border-radius:10px;padding:10px 14px;cursor:pointer}
+.btn.pri{background:#1f6f5c;color:#fff}
+.btn.sm{font-size:13px;padding:6px 10px}
+.btn.danger{border-color:#b3261e;color:#b3261e}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid #d6dedb;display:flex;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+.bar .btn{flex:1}
+.bar .btn.pri{flex:2}
+.tgl{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:inherit;margin:8px 0}
+.tgl input{width:auto;margin-top:5px}
+.pv{width:100%;overflow:hidden}
+.pvtitle{display:flex;justify-content:space-between;align-items:center}
+
+/* ===== 用紙（プレビュー／印刷共通） ===== */
+#sheets{width:210mm;transform-origin:top left;font-family:"Yu Mincho","YuMincho","Hiragino Mincho ProN","MS PMincho","Noto Serif CJK JP","Noto Serif JP",serif;color:#000;font-size:10.5pt;line-height:1.35}
+.page{width:210mm;height:297mm;padding:15mm 21mm 12mm;background:#fff;display:flex;flex-direction:column;margin-bottom:6mm;box-shadow:0 1px 6px rgba(0,0,0,.3);overflow:hidden;position:relative}
+.top{display:flex;justify-content:space-between;align-items:flex-start}
+.stamp{width:38mm;border:.3mm solid #000;font-size:8pt;text-align:center}
+.stamp .hd{display:grid;grid-template-columns:1fr 1fr;border-bottom:.3mm solid #000;letter-spacing:.3em}
+.stamp .bd{display:grid;grid-template-columns:1fr 1fr;height:14mm}
+.stamp .hd div:first-child,.stamp .bd div:first-child{border-right:.3mm solid #000}
+.no{font-size:9pt;border-bottom:.3mm solid #000;width:32mm;margin-top:6mm}
+.ttl{text-align:center;font-size:20pt;letter-spacing:.7em;padding-left:.7em;margin:2mm 0 1mm}
+.dt{text-align:right;font-size:10pt}
+.to{margin-top:1mm;font-size:10.5pt}
+.car{align-self:flex-end;width:100mm;margin-top:-2mm}
+.car .cap{font-size:6.5pt;text-align:right}
+.cr{display:grid;grid-template-columns:15mm 1fr 23mm;border-bottom:.25mm solid #000;font-size:11pt;align-items:end;min-height:6.8mm}
+.cr .lab{font-size:7.5pt}.cr .rl{text-align:right;font-size:8.5pt}
+.ci{border:.25mm solid #000;border-radius:50%;padding:0 .6mm}
+.msg{margin:2mm 0 0 6mm}
+.ki{text-align:center;margin:1mm 0}
+.hh{margin:1.2mm 0 0 3mm;display:flex;gap:4mm;font-size:10pt}
+.hh .t{letter-spacing:.2em;white-space:nowrap}
+.hh .vv{font-weight:700}
+.dayh{margin:1mm 0 0;font-size:10pt}
+.dw{display:flex;flex-direction:column;height:100%;min-height:0}
+.p1 .dw{flex:1;margin-top:1mm}
+.slot{height:50%;padding-bottom:3mm;display:flex;flex-direction:column;min-height:0}
+.slot .dw{flex:1;height:auto}
+.day{flex:1;min-height:0;display:flex;flex-direction:column;border:.35mm solid #000}
+.r{display:grid;grid-template-columns:27mm 1fr;border-bottom:.25mm solid #000;flex:none}
+.r .l{border-right:.25mm solid #000;display:flex;align-items:center;justify-content:center;font-size:9.5pt;letter-spacing:.1em;text-align:center;padding:.6mm 0;white-space:nowrap}
+.r .l.s{font-size:8.5pt;letter-spacing:0}
+.r .v{padding:.8mm 2mm;min-height:6mm;display:flex;align-items:center}
+.r .v.b{font-weight:700}
+.r .v.blk{display:block}
+.route{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:0 1mm;font-size:8.5pt;margin:.5mm 0}
+.opts{display:flex;flex-direction:column;gap:.2mm}
+.seg{position:relative;height:7mm;display:flex;align-items:flex-end}
+.seg .km{position:absolute;left:0;right:0;top:-1mm;text-align:center;font-size:10pt}
+.seg .ln{width:100%;height:0;border-top:.3mm solid #000;position:relative;margin-bottom:2.4mm}
+.seg .ln:after{content:"";position:absolute;right:-.3mm;top:-1.3mm;border-left:2.2mm solid #000;border-top:1.1mm solid transparent;border-bottom:1.1mm solid transparent}
+.dest{text-align:center;font-size:9pt;max-width:38mm;word-break:break-all}
+.modes{display:flex;flex-wrap:wrap;gap:0 2mm;font-size:7.6pt;margin-top:.6mm}
+.note{font-size:7pt}
+.o{white-space:nowrap}
+.cb{width:3mm;height:3mm;vertical-align:-.45mm;margin-right:.5mm}
+.sum{flex:1;min-height:0;display:flex;flex-direction:column;padding:1mm 2mm}
+.sum .cap{font-size:8.5pt;flex:none}
+.sum .body{flex:1;min-height:0;overflow:hidden;white-space:pre-wrap;word-break:break-all;font-size:10.5pt;line-height:1.5}
+.sum.over{outline:.5mm solid #c00;outline-offset:-1mm}
+
+@media print{
+  @page{size:A4 portrait;margin:0}
+  html,body{background:#fff!important;padding:0!important;margin:0!important}
+  .ui,.bar{display:none!important}
+  .wrap{max-width:none!important;width:210mm!important;margin:0!important;padding:0!important}
+  .pv{width:auto!important;height:auto!important;overflow:visible!important}
+  #sheets{transform:none!important}
+  .page{margin:0!important;box-shadow:none!important;break-after:page;page-break-after:always}
+  .page:last-child{break-after:auto;page-break-after:auto}
+  .sum.over{outline:none}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="ui">
+  <h1 class="app">復命書づくり</h1>
+  <div class="warn" id="tbanner" hidden>読み込んだデータを表示中です。この内容は、この端末には保存されません（ページを開き直すと、元の保存内容に戻ります）。</div>
+  <div class="priv">🔒 入力した内容は、この端末の中だけで処理されます。インターネット上には送信されません（ブラウザ側でも外部通信を禁止しています）。</div>
+
+  <div class="card" id="cardMe">
+   <h2>あなたの情報 <small>初回だけ・この端末に保存</small></h2>
+   <label for="school">学校名（「八戸市立 ○○ 学校長様」の○○部分。例：○○小、○○中）</label>
+   <input id="school" autocomplete="off" placeholder="例：○○中">
+   <label for="me">職・氏名</label>
+   <input id="me" autocomplete="off" placeholder="例：事務職員　○○ ○○">
+  </div>
+
+  <div class="card" id="cardTrip">
+   <h2>用務</h2>
+   <label for="purpose">用務名</label>
+   <input id="purpose" autocomplete="off" placeholder="下から選ぶか、直接入力">
+   <div class="chips" id="presets" style="margin-top:8px"></div>
+   <div class="grid2">
+    <div><label for="start">旅行期間（はじめ）</label><input type="date" id="start"></div>
+    <div><label for="end">旅行期間（おわり）</label><input type="date" id="end"></div>
+   </div>
+   <div class="hint" id="periodInfo"></div>
+   <div class="warn" id="overWarn" hidden></div>
+   <label for="rdate">復命月日（報告書提出日）</label>
+   <input type="date" id="rdate">
+   <div id="riders"></div>
+  </div>
+
+  <div id="days"></div>
+
+  <div class="card">
+   <h2>設定</h2>
+   <label class="tgl"><input type="checkbox" id="optSave"><span>入力内容をこの端末に自動保存する<br><span class="hint">保存先はこの端末のブラウザ内だけです。共用のパソコンでは、オフにするか、使用後に下のボタンで消去してください。</span></span></label>
+   <div class="lb">入力データの保存・読み込み</div>
+   <div class="row" style="flex-wrap:wrap">
+    <button class="btn sm" data-act="exp">入力データを保存</button>
+    <button class="btn sm" data-act="imp">入力データを読み込む</button>
+    <input type="file" id="impf" accept=".json,application/json" hidden>
+   </div>
+   <div class="hint">あとで続きを直したいとき（スマホ→学校のPCなど）に使います。保存されるファイルには氏名・所見が含まれます。取り扱いにご注意ください。</div>
+   <div class="row" style="flex-wrap:wrap;margin-top:12px">
+    <button class="btn sm" data-act="newDoc">今回の入力をクリア（新しい復命書）</button>
+    <button class="btn sm danger" data-act="wipe">この端末の保存内容をすべて消去</button>
+   </div>
+  </div>
+
+  <div class="pvtitle" id="pvhead"><h2 style="font-size:16px;margin:14px 0 6px">プレビュー</h2></div>
+  <div class="hint">印刷・PDF保存の画面では、倍率「100％（実際のサイズ）」、用紙「A4」、ヘッダーとフッターは「オフ」にしてください。位置がずれるときは余白を「なし」にすると改善します。</div>
+  <div class="warn" id="fitWarn" hidden></div>
+ </div>
+ <div class="pv" id="pv"><div id="sheets"></div></div>
+ <div class="ui" style="height:12px"></div>
+</div>
+<div class="bar ui">
+ <button class="btn" data-act="gopv">プレビュー</button>
+ <button class="btn pri" data-act="print">PDFにする／印刷</button>
+</div>
+
+<script>
+'use strict';
+const KEY='fkm.v1', OPT='fkm.opt';
+const MODES=['自家用車','路線バス','タクシー','貸切バス','JR','徒歩'];
+const BASE_PRESETS=['研修会参加','会議出席','説明会参加','視察・見学','打合せ'];
+const ZEN='０１２３４５６７８９';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const zen=n=>String(n).replace(/\d/g,d=>ZEN[d]);
+
+let saveOn=true;
+let transient=false,backup=null;
+let store={school:'',me:'',presets:[]};
+let st=blank();
+
+/* ---------- データ ---------- */
+function pad(n){return String(n).padStart(2,'0')}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parse(s){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null}
+function newDay(i,n,prev){
+  return {place:'',from:'',to:'',fromT:false,toT:false,kmA:'',kmB:'',
+    modes:prev?prev.modes.slice():[],charter:prev?prev.charter:'',other:'',lodge:'',body:'',
+    as:{type:'',a:'',b:'',c:'',style:0,v:0}};
+}
+function blank(){
+  const d=newDay(0,1,null);
+  const x={date:iso(new Date()),purpose:'',start:'',end:'',selfRole:'運転',
+    riders:[{name:'',role:'同乗'},{name:'',role:'同乗'}],days:[d],over:0};
+  applyDefaults(x);return x;
+}
+function applyDefaults(x){
+  const n=x.days.length;
+  x.days.forEach((d,i)=>{
+    if(!d.fromT)d.from=i?'宿泊地':'学校';
+    if(!d.toT)d.to=i<n-1?'宿泊地':(x.days[0].from==='宿泊地'?'学校':x.days[0].from);
+  });
+}
+function syncDays(){
+  const s=parse(st.start),e=parse(st.end);
+  let n=1;st.over=0;
+  if(s&&e&&e>=s){
+    const k=Math.round((e-s)/864e5)+1;
+    n=Math.min(5,k);if(k>5)st.over=k;
+  }
+  while(st.days.length<n)st.days.push(newDay(st.days.length,n,st.days[st.days.length-1]));
+  st.days.length=n;
+  applyDefaults(st);
+}
+function carUsed(){return st.days.some(d=>d.modes.includes('自家用車'))}
+
+/* ---------- 保存 ---------- */
+function save(){
+  if(transient)return;
+  try{
+    if(!saveOn){localStorage.removeItem(KEY);return}
+    localStorage.setItem(KEY,JSON.stringify({store,st}));
+  }catch(e){}
+}
+function load(){
+  try{
+    saveOn=localStorage.getItem(OPT)!=='off';
+    if(!saveOn)return;
+    const j=JSON.parse(localStorage.getItem(KEY)||'null');
+    if(j&&j.store&&j.st){store=Object.assign(store,j.store);st=j.st;syncDays()}
+  }catch(e){}
+}
+
+/* ---------- 日付表示 ---------- */
+function fdate(d){
+  if(!d)return '令和&emsp;年&emsp;月&emsp;日';
+  const y=d.getFullYear()-2018;
+  return '令和&ensp;'+(y>0?y:'')+'&ensp;年&ensp;'+(d.getMonth()+1)+'&ensp;月&ensp;'+d.getDate()+'&ensp;日';
+}
+function dayDate(i){const s=parse(st.start);return s?new Date(s.getFullYear(),s.getMonth(),s.getDate()+i):null}
+function md(d){return d?(d.getMonth()+1)+'/'+d.getDate():''}
+
+/* ---------- フォーム描画 ---------- */
+function allPresets(){return BASE_PRESETS.concat(store.presets||[])}
+function renderPresets(){
+  const cur=st.purpose.trim();
+  let h=allPresets().map(p=>{
+    const custom=(store.presets||[]).includes(p);
+    return `<button type="button" class="chip${cur===p?' on':''}" data-act="preset" data-v="${esc(p)}">${esc(p)}${custom?`<span class="x" data-act="delpreset" data-v="${esc(p)}">×</span>`:''}</button>`;
+  }).join('');
+  if(cur&&!allPresets().includes(cur))h+=`<button type="button" class="chip sub" data-act="addpreset">＋「${esc(cur)}」をよく使う用務名に登録</button>`;
+  $('#presets').innerHTML=h;
+}
+function renderPeriod(){
+  const s=parse(st.start),e=parse(st.end);
+  let t='';
+  if(s&&e&&e<s)t='⚠ 終了日が開始日より前になっています。';
+  else if(s&&e){const k=Math.round((e-s)/864e5)+1;t=k===1?'日帰り（1日）':k+'日間（'+(k-1)+'泊）';}
+  $('#periodInfo').textContent=t;
+  const w=$('#overWarn');
+  if(st.over){w.hidden=false;w.textContent='様式は最大5日分です（'+st.over+'日間と入力されています）。6日目以降は別紙に記入してください。'}
+  else w.hidden=true;
+}
+function renderRiders(){
+  const el=$('#riders');
+  if(!carUsed()){el.innerHTML='';return}
+  const seg=(role,idx)=>['運転','同乗'].map(r=>`<button type="button" class="chip${role===r?' on':''}" data-act="rrole" data-i="${idx}" data-v="${r}">${r}</button>`).join('');
+  el.innerHTML=`<div class="lb">自家用車で行く人（様式の「自家用車の場合」欄）</div>
+   <div class="row" style="margin-bottom:8px"><div style="flex:1;font-size:14px">① あなた（${esc(store.me)||'上の職・氏名'}）</div><div class="chips">${seg(st.selfRole,'s')}</div></div>
+   ${st.riders.map((r,i)=>`<div class="row" style="margin-bottom:8px"><input data-rk="${i}" value="${esc(r.name)}" placeholder="${i+2}人目の職・氏名（いれば）"><div class="chips">${seg(r.role,i)}</div></div>`).join('')}`;
+}
+function chipRow(act,opts,cur,di){
+  return opts.map(o=>`<button type="button" class="chip${cur===o?' on':''}" data-act="${act}" data-d="${di}" data-v="${o}">${o}</button>`).join('');
+}
+const PHRASES=['理解を深めることができた。','今後の事務に生かしていきたい。','校内で共有し、業務の改善に努めたい。','他校の事例が参考になった。','制度の変更点を確認できた。','関係職員と情報共有を図る。','引き続き情報収集に努めたい。'];
+function renderDays(){
+  const n=st.days.length;
+  $('#days').innerHTML=st.days.map((d,i)=>{
+    const left=['学校','自宅'].concat(i>0?['宿泊地']:[]);
+    const dd=dayDate(i);
+    const types=['研修','会議','説明会','視察','打合せ'];
+    const curType=d.as.type||guessType(st.purpose);
+    return `<div class="card" data-day="${i}">
+     <h2>${n>1?'第'+(i+1)+'日':'移動と内容'}<small>${dd?md(dd):''}</small></h2>
+     ${i>0?`<button type="button" class="btn sm" data-act="copyprev" data-d="${i}" style="margin-top:6px">前の日の移動設定をコピー</button>`:''}
+     <label>用務地${i===0?'（行程順に。複数ならまとめて）':''}</label>
+     <input data-d="${i}" data-k="place" value="${esc(d.place)}" autocomplete="off" placeholder="例：八戸市総合福祉会館">
+     <div class="lb">出発地</div><div class="chips">${chipRow('from',left,d.from,i)}</div>
+     
+     <div class="lb">用務地から戻る先</div><div class="chips">${chipRow('to',['学校','自宅','宿泊地'],d.to,i)}</div>
+     
+     <div class="lb">利用交通機関（全行程）</div>
+     <div class="chips">${MODES.map(m=>`<button type="button" class="chip${d.modes.includes(m)?' on':''}" data-act="mode" data-d="${i}" data-v="${m}">${m}</button>`).join('')}</div>
+     ${d.modes.includes('自家用車')?`<div class="grid2"><div><label>自家用車の距離：行き（km）</label><input type="number" inputmode="decimal" data-d="${i}" data-k="kmA" value="${esc(d.kmA)}" placeholder="例：243"></div><div><label>帰り（km）</label><input type="number" inputmode="decimal" data-d="${i}" data-k="kmB" value="${esc(d.kmB)}" placeholder="例：243"></div></div>`:''}
+     ${d.modes.includes('貸切バス')?`<div class="lb">貸切バスの負担</div><div class="chips">${chipRow('charter',['無し','有り'],d.charter,i)}</div>`:''}
+     <label>上記以外の交通機関（任意）</label>
+     <input data-d="${i}" data-k="other" value="${esc(d.other)}" autocomplete="off" placeholder="例：新幹線（八戸→仙台）">
+     <label>宿泊地（泊まらない日は空欄のまま）</label><input data-d="${i}" data-k="lodge" value="${esc(d.lodge)}" autocomplete="off" placeholder="例：仙台市">
+     <label>用務の概要・結果（所見）</label>
+     <textarea data-d="${i}" data-k="body" rows="7" placeholder="研修等の内容・所見を入力">${esc(d.body)}</textarea>
+     <div class="lb" style="margin-top:6px">よく使う言い回し（タップで追加）</div>
+     <div class="chips">${PHRASES.map((p,k)=>`<button type="button" class="chip sub" data-act="phrase" data-d="${i}" data-k2="${k}">${esc(p.replace(/。$/,''))}</button>`).join('')}</div>
+     <details class="assist"${d.as.open?' open':''} data-d="${i}"><summary>✍ 所見の下書きを作る（メモ → 文章）</summary>
+      <div class="lb">種類</div><div class="chips">${chipRow('atype',types,curType,i)}</div>
+      <label>内容・聞いたこと（1行に1項目）</label>
+      <textarea rows="3" data-d="${i}" data-ak="a" placeholder="例：就学援助の事務手続の変更点&#10;旅費の電子申請の流れ">${esc(d.as.a)}</textarea>
+      <label>感じたこと・気づき（任意・1行に1項目）</label>
+      <textarea rows="2" data-d="${i}" data-ak="b" placeholder="例：他校の工夫が参考になった">${esc(d.as.b)}</textarea>
+      <label>学校でどう生かすか（任意・1行に1項目）</label>
+      <textarea rows="2" data-d="${i}" data-ak="c" placeholder="例：校内の担当者に資料を共有する">${esc(d.as.c)}</textarea>
+      <div class="lb">文章の形</div><div class="chips">${['箇条書き型','文章型'].map((t,k)=>`<button type="button" class="chip${d.as.style===k?' on':''}" data-act="astyle" data-d="${i}" data-v="${k}">${t}</button>`).join('')}</div>
+      <div class="row" style="margin-top:10px;flex-wrap:wrap"><button type="button" class="btn pri sm" data-act="compose" data-d="${i}">文章にする</button><button type="button" class="btn sm" data-act="recompose" data-d="${i}">言い回しを変える</button></div>
+      <div class="hint">メモを整えて上の欄に入れます（すでに文章がある場合は置き換わります）。AIは使わず、端末の中だけで作ります。入ったあとで自由に直してください。</div>
+     </details>
+    </div>`;
+  }).join('');
+}
+
+/* ---------- 所見の下書き ---------- */
+function guessType(p){
+  p=p||'';
+  if(/会議|協議|委員/.test(p))return'会議';
+  if(/説明/.test(p))return'説明会';
+  if(/視察|見学|調査/.test(p))return'視察';
+  if(/打合|打ち合/.test(p))return'打合せ';
+  return'研修';
+}
+const CLOSE=['今回得た内容を校内で共有し、今後の事務の改善に生かしていきたい。','学んだことを日々の業務に反映させ、学校運営に貢献できるよう努めたい。','今後の業務に生かすとともに、必要に応じて関係職員へ情報共有を行っていく。'];
+const lines=t=>String(t||'').split(/\n/).map(x=>x.trim().replace(/^[・\-•●]\s*/,'')).filter(Boolean);
+const sent=s=>s.replace(/[。.．]+$/,'')+'。';
+function composeText(i){
+  const d=st.days[i],a=d.as,type=a.type||guessType(st.purpose);
+  const p=st.purpose.trim().replace(/(への|に)?(参加|出席|受講|出張)$/,'').trim();
+  const pre=st.days.length>1?(i+1)+'日目は、':(a.v%2?'本日は、':'');
+  const O={
+    研修:p?`${p}に参加し、研修を受けた。`:'研修に参加した。',
+    会議:p?`${p}に出席し、協議を行った。`:'会議に出席した。',
+    説明会:p?`${p}に参加し、説明を受けた。`:'説明会に参加した。',
+    視察:p?`${p}に参加し、見学・調査を行った。`:'視察を行った。',
+    打合せ:p?`${p}のため出張し、打合せを行った。`:'打合せを行った。'
+  };
+  const open=pre+O[type];
+  const A=lines(a.a),B=lines(a.b),C=lines(a.c);
+  const close=CLOSE[a.v%CLOSE.length];
+  const bul=x=>x.map(s=>'・'+s.replace(/[。.．]+$/,'')).join('\n');
+  let out=[open];
+  if(a.style===0){
+    if(A.length)out.push('【内容】\n'+bul(A));
+    if(B.length)out.push('【所見】\n'+B.map(sent).join(''));
+    out.push('【今後の活用】\n'+(C.length?bul(C):close));
+  }else{
+    if(A.length)out.push('主な内容は、'+A.map(s=>s.replace(/[。.．]+$/,'')).join('、')+'である。');
+    if(B.length)out.push(B.map(sent).join(''));
+    out.push(C.length?'今後は、次の点に生かしていきたい。\n'+bul(C):close);
+  }
+  return out.join('\n');
+}
+
+/* ---------- 用紙 ---------- */
+function cb(on){return `<svg class="cb" viewBox="0 0 10 10"><rect x=".6" y=".6" width="8.8" height="8.8" fill="none" stroke="#000" stroke-width=".8"/>${on?'<path d="M1.4 5.3 4 8.2 8.9 1.1" fill="none" stroke="#000" stroke-width="1.2"/>':''}</svg>`}
+const opt=(l,on)=>`<span class="o">${cb(on)}${l}</span>`;
+function dayBlock(i){
+  const d=st.days[i],n=st.days.length;
+  const left=['学校','自宅'].concat(i>0?['宿泊地']:[]);
+  const car=d.modes.includes('自家用車');
+  const km=v=>(car&&v!==''&&v!=null?esc(v):'&emsp;')+'km';
+  const modes=MODES.map(m=>{
+    const on=d.modes.includes(m);
+    if(m==='貸切バス')return `<span class="o">${cb(on)}貸切バス（負担 ${cb(on&&d.charter==='無し')}無し ${cb(on&&d.charter==='有り')}有り）</span>`;
+    return opt(m,on);
+  }).join('');
+  const showNote=i===0||d.other.trim();
+  return `<div class="dayh">【第${zen(i+1)}日目】</div>
+  <div class="dw"><div class="day">
+   <div class="r"><div class="l">旅 行 月 日</div><div class="v b">${fdate(dayDate(i))}</div></div>
+   <div class="r"><div class="l${i===0?' s':''}">${i===0?'用務地(行程順)':'用 務 地'}</div><div class="v">${esc(d.place)}</div></div>
+   <div class="r"><div class="l">利用交通機関</div><div class="v blk">
+     <div class="route">
+      <div class="opts">${left.map(o=>opt(o,d.from===o)).join('')}</div>
+      <div class="seg"><span class="km">${km(d.kmA)}</span><div class="ln"></div></div>
+      <div class="dest">用務地</div>
+      <div class="seg"><span class="km">${km(d.kmB)}</span><div class="ln"></div></div>
+      <div class="opts">${['学校','自宅','宿泊地'].map(o=>opt(o,d.to===o)).join('')}</div>
+     </div>
+     <div class="modes"><span>全行程：</span>${modes}</div>
+     ${showNote?`<div class="note">※上記に該当しない場合は利用交通機関ごとに記入${d.other.trim()?'<div style="font-size:8.5pt">'+esc(d.other)+'</div>':''}</div>`:''}
+   </div></div>
+   <div class="r"><div class="l">宿　泊　地</div><div class="v">${esc(d.lodge)}</div></div>
+   <div class="sum" data-di="${i}"><div class="cap">用務の概要・結果（欄が不足の場合は、裏面に記入するか別紙を添付のこと）</div><div class="body">${esc(d.body)}</div></div>
+  </div></div>`;
+}
+function page1(){
+  const car=carUsed();
+  const role=(r,n)=>car&&n?`<span class="${r==='運転'?'ci':''}">運転</span>・<span class="${r==='同乗'?'ci':''}">同乗</span>`:'運転・同乗';
+  const rows=[{n:store.me,r:st.selfRole},{n:car?st.riders[0].name:'',r:st.riders[0].role},{n:car?st.riders[1].name:'',r:st.riders[1].role}];
+  const s=parse(st.start),e=parse(st.end),k=st.days.length;
+  const period=`${fdate(s)}～${fdate(e&&s&&e>=s?e:s)}&ensp;(&ensp;${s?k+'&ensp;日&emsp;'+(k-1)+'&ensp;泊':'&emsp;日&emsp;泊'}&ensp;)`;
+  return `<section class="page p1">
+   <div class="top"><div class="stamp"><div class="hd"><div>校 長</div><div>教 頭</div></div><div class="bd"><div></div><div></div></div></div><div class="no">№</div></div>
+   <div class="ttl">復命書</div>
+   <div class="dt">${fdate(parse(st.date))}</div>
+   <div class="to">八戸市立&emsp;${esc(store.school)}&emsp;学校長様</div>
+   <div class="car"><div class="cap">（自家用車の場合）</div>
+    ${rows.map(r=>`<div class="cr"><span class="lab">職･氏名</span><span>${esc(r.n)}</span><span class="rl">${role(r.r,r.n)}</span></div>`).join('')}</div>
+   <div class="msg">命により出張したところ、その概要は下記のとおりでした。</div>
+   <div class="ki">記</div>
+   <div class="hh"><span class="t">１．用 務 名</span><span class="vv">${esc(st.purpose)}</span></div>
+   <div class="hh"><span class="t">２．旅行期間</span><span class="vv">${period}</span></div>
+   <div class="hh"><span class="t">３．概　　要</span></div>
+   ${dayBlock(0)}
+  </section>`;
+}
+function renderPaper(){
+  let h=page1();
+  const n=st.days.length;
+  for(let i=1;i<n;i+=2){
+    h+=`<section class="page"><div class="slot">${dayBlock(i)}</div><div class="slot">${i+1<n?dayBlock(i+1):''}</div></section>`;
+  }
+  $('#sheets').innerHTML=h;
+  fit();scale();
+}
+function fit(){
+  const over=[];
+  document.querySelectorAll('#sheets .sum').forEach(s=>{
+    const b=s.querySelector('.body');let fs=10.5;b.style.fontSize=fs+'pt';
+    while(b.scrollHeight>b.clientHeight+1&&fs>7.5){fs-=.5;b.style.fontSize=fs+'pt'}
+    const o=b.scrollHeight>b.clientHeight+1;s.classList.toggle('over',o);
+    if(o)over.push(+s.dataset.di+1);
+  });
+  const w=$('#fitWarn');
+  if(over.length){w.hidden=false;w.textContent='第'+over.join('・')+'日の概要が欄に収まりません（赤枠）。文章を短くするか、収まらない分を裏面・別紙に記入してください。'}
+  else w.hidden=true;
+}
+function scale(){
+  const pv=$('#pv'),sh=$('#sheets');
+  sh.style.transform='none';
+  const full=sh.offsetWidth;
+  const s=Math.min(1,pv.clientWidth/full);
+  sh.style.transform=s<1?`scale(${s})`:'none';
+  pv.style.height=(sh.offsetHeight*(s<1?s:1))+'px';
+}
+let raf=0;
+function refreshPaper(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{renderPaper();save()})}
+
+/* ---------- 入力イベント ---------- */
+function setVal(id,v){$(id).value=v||''}
+function bindBase(){
+  setVal('#school',store.school);setVal('#me',store.me);setVal('#purpose',st.purpose);
+  setVal('#start',st.start);setVal('#end',st.end);setVal('#rdate',st.date);
+  $('#optSave').checked=saveOn;
+}
+$('#school').addEventListener('input',e=>{store.school=e.target.value;refreshPaper()});
+$('#me').addEventListener('input',e=>{store.me=e.target.value;refreshPaper()});
+$('#purpose').addEventListener('input',e=>{st.purpose=e.target.value;renderPresets();refreshPaper()});
+$('#rdate').addEventListener('change',e=>{st.date=e.target.value;refreshPaper()});
+$('#start').addEventListener('change',e=>{
+  st.start=e.target.value;
+  if(st.start&&(!st.end||st.end<st.start)){st.end=st.start;$('#end').value=st.end}
+  structChange();
+});
+$('#end').addEventListener('change',e=>{
+  st.end=e.target.value;
+  if(st.start&&st.end&&st.end<st.start){}
+  structChange();
+});
+$('#optSave').addEventListener('change',e=>{
+  saveOn=e.target.checked;
+  try{localStorage.setItem(OPT,saveOn?'on':'off')}catch(_){}
+  if(!saveOn){try{localStorage.removeItem(KEY)}catch(_){}} else save();
+});
+function structChange(){syncDays();renderPeriod();renderRiders();renderDays();refreshPaper()}
+
+$('#riders').addEventListener('input',e=>{
+  const k=e.target.dataset.rk;if(k==null)return;
+  st.riders[+k].name=e.target.value;refreshPaper();
+});
+$('#days').addEventListener('input',e=>{
+  const t=e.target,d=st.days[+t.dataset.d];if(!d)return;
+  if(t.dataset.k){d[t.dataset.k]=t.value}
+  else if(t.dataset.ak){d.as[t.dataset.ak]=t.value}
+  refreshPaper();
+});
+$('#days').addEventListener('toggle',e=>{
+  const t=e.target;if(t.tagName!=='DETAILS')return;
+  const d=st.days[+t.dataset.d];if(d){d.as.open=t.open;save()}
+},true);
+
+function insertAt(ta,text){
+  const s=ta.selectionStart==null?ta.value.length:ta.selectionStart,e=ta.selectionEnd==null?s:ta.selectionEnd;
+  const before=ta.value.slice(0,s),after=ta.value.slice(e);
+  const sep=before&&!/[\n]$/.test(before)?'':'';
+  ta.value=before+sep+text+after;
+  const pos=(before+sep+text).length;ta.setSelectionRange(pos,pos);
+  ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const act=b.dataset.act,v=b.dataset.v,di=b.dataset.d!=null?+b.dataset.d:null,d=di!=null?st.days[di]:null;
+  switch(act){
+    case 'preset':st.purpose=v;$('#purpose').value=v;renderPresets();refreshPaper();renderDays();break;
+    case 'addpreset':{const p=st.purpose.trim();if(p&&!allPresets().includes(p)){store.presets.push(p);renderPresets();save()}break}
+    case 'delpreset':e.stopPropagation();store.presets=store.presets.filter(x=>x!==v);renderPresets();save();break;
+    case 'from':d.fromT=true;d.from=d.from===v?'':v;if(!d.from)d.fromT=true;applyDefaults(st);renderDays();refreshPaper();break;
+    case 'to':d.toT=true;d.to=d.to===v?'':v;applyDefaults(st);renderDays();refreshPaper();break;
+    case 'mode':d.modes=d.modes.includes(v)?d.modes.filter(x=>x!==v):d.modes.concat(v);if(!d.modes.includes('貸切バス'))d.charter='';renderDays();renderRiders();refreshPaper();break;
+    case 'charter':d.charter=d.charter===v?'':v;renderDays();refreshPaper();break;
+    case 'rrole':{const i=b.dataset.i;if(i==='s')st.selfRole=v;else st.riders[+i].role=v;renderRiders();refreshPaper();break}
+    case 'copyprev':{const p=st.days[di-1];Object.assign(d,{from:p.to==='宿泊地'?'宿泊地':p.from,fromT:true,to:p.to,toT:true,kmA:p.kmA,kmB:p.kmB,modes:p.modes.slice(),charter:p.charter,other:p.other});renderDays();renderRiders();refreshPaper();break}
+    case 'phrase':{const ta=document.querySelector(`#days [data-day="${di}"] textarea[data-k="body"]`);insertAt(ta,PHRASES[+b.dataset.k2]);break}
+    case 'atype':d.as.type=v;d.as.open=true;renderDays();save();break;
+    case 'astyle':d.as.style=+v;d.as.open=true;renderDays();save();break;
+    case 'compose':case 'recompose':{
+      if(act==='recompose')d.as.v++;
+      d.body=composeText(di);d.as.open=true;renderDays();refreshPaper();
+      document.querySelector(`#days [data-day="${di}"] textarea[data-k="body"]`).scrollIntoView({block:'center'});
+      break}
+    case 'gopv':$('#pvhead').scrollIntoView({behavior:'smooth'});break;
+    case 'print':{
+      const t=document.title;document.title=fileBase();
+      renderPaper();window.print();setTimeout(()=>{document.title=t},500);break}
+    case 'exp':exportData();break;
+    case 'imp':$('#impf').click();break;
+    case 'newDoc':
+      if(confirm('今回の入力（用務名・日付・所見など）を消して、新しい復命書にします。\n氏名・学校名は残ります。よろしいですか？')){
+        if(transient){transient=false;store=backup.store;$('#tbanner').hidden=true}
+        st=blank();initAll();save()}break;
+    case 'wipe':
+      if(confirm('この端末に保存された氏名・学校名・入力内容をすべて消去します。よろしいですか？')){
+        try{localStorage.removeItem(KEY)}catch(_){}
+        transient=false;backup=null;$('#tbanner').hidden=true;
+        store={school:'',me:'',presets:[]};st=blank();initAll();
+      }break;
+  }
+});
+function safeName(t){return String(t||'').replace(/[\\/:*?"<>|\s]+/g,'').slice(0,20)}
+function fileBase(){
+  const d=(st.start||st.date||iso(new Date()));
+  return '復命書_'+d+(safeName(st.purpose)?'_'+safeName(st.purpose):'');
+}
+function exportData(){
+  const j=JSON.stringify({app:'fukumeisho',v:1,store:{school:store.school,me:store.me},st});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));
+  a.download=fileBase().replace('復命書_','復命書データ_')+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function importData(text){
+  const j=JSON.parse(text);
+  if(!j||j.app!=='fukumeisho'||!j.st||!Array.isArray(j.st.days)||!j.st.days.length)throw new Error('format');
+  const b=blank(),x=Object.assign(b,j.st);
+  const str=v=>typeof v==='string'?v:'';
+  ['date','purpose','start','end'].forEach(k=>x[k]=str(x[k]));
+  x.days=x.days.slice(0,5).map(d=>{
+    const n=Object.assign(newDay(0,1,null),d);
+    n.as=Object.assign(newDay(0,1,null).as,d&&d.as);
+    ['place','from','to','kmA','kmB','charter','other','lodge','body'].forEach(k=>n[k]=str(n[k]));
+    n.modes=(Array.isArray(n.modes)?n.modes:[]).filter(m=>MODES.includes(m));
+    return n;
+  });
+  x.riders=[0,1].map(i=>Object.assign({name:'',role:'同乗'},(x.riders||[])[i]));
+  if(!transient)backup={store:JSON.parse(JSON.stringify(store))};
+  transient=true;
+  store=Object.assign({},store,{school:str(j.store&&j.store.school),me:str(j.store&&j.store.me)});
+  st=x;syncDays();initAll();$('#tbanner').hidden=false;
+  window.scrollTo({top:0});
+}
+$('#impf').addEventListener('change',e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{importData(String(r.result))}catch(_){alert('このファイルは読み込めませんでした。「入力データを保存」で作ったファイルを選んでください。')}};
+  r.readAsText(f);
+});
+window.addEventListener('resize',scale);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{fit();scale()});
+
+function initAll(){bindBase();renderPresets();renderPeriod();renderRiders();renderDays();renderPaper()}
+load();initAll();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
